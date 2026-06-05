@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FULL PRO SHOP</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body{font-family:Arial;background:#eef2f7;margin:0;}
+.header{background:#1976d2;color:#fff;padding:10px;text-align:center;}
+
+.box{padding:10px;}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+}
+
+.card{
+  background:#fff;
+  padding:10px;
+  border-radius:10px;
+  box-shadow:0 2px 5px rgba(0,0,0,0.1);
+}
+
+button{
+  width:100%;
+  padding:8px;
+  margin-top:5px;
+  background:#1976d2;
+  color:#fff;
+  border:none;
+  border-radius:6px;
+}
+
+input{
+  width:100%;
+  padding:8px;
+  margin:5px 0;
+}
+
+.footer{
+  position:fixed;
+  bottom:0;
+  left:0;
+  right:0;
+  background:#fff;
+  padding:10px;
+}
+.hide{display:none;}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+🏪 FULL PRO SHOP POS
+</div>
+
+<div class="box">
+
+<!-- LOGIN -->
+<div id="loginBox">
+  <input id="user" placeholder="Username">
+  <input id="pass" type="password" placeholder="Password">
+  <button onclick="login()">LOGIN</button>
+</div>
+
+<!-- APP -->
+<div id="app" class="hide">
+
+<h3 id="roleText"></h3>
+
+<!-- ADMIN PRODUCT -->
+<div id="adminPanel" class="hide">
+  <h3>👑 ADMIN</h3>
+  <input id="pname" placeholder="Product">
+  <input id="pprice" placeholder="Price">
+  <input id="pstock" placeholder="Stock">
+  <button onclick="addProduct()">ADD PRODUCT</button>
+</div>
+
+<!-- PRODUCTS -->
+<h3>📦 PRODUCTS</h3>
+<div class="grid" id="plist"></div>
+
+<hr>
+
+<!-- SELL -->
+<h3>🛒 SELL</h3>
+<input id="sellName" placeholder="Product name">
+<input id="sellQty" placeholder="Qty">
+<input id="phone" placeholder="Customer WhatsApp number">
+<button onclick="sell()">SELL</button>
+
+<!-- INVOICE -->
+<h3>🧾 INVOICE</h3>
+<div id="invoiceBox"></div>
+
+<button onclick="downloadPDF()">📄 Download PDF</button>
+<button onclick="sendWhatsApp()">📲 Send WhatsApp</button>
+
+</div>
+
+</div>
+
+<script>
+
+/* USERS */
+let users=[
+  {u:"admin",p:"1122",role:"admin"},
+  {u:"staff",p:"1133",role:"cashier"}
+];
+
+let role="";
+
+/* DATA */
+let products=JSON.parse(localStorage.getItem("products")||"[]");
+let invoiceItems=[];
+
+/* SAVE */
+function save(){
+  localStorage.setItem("products",JSON.stringify(products));
+}
+
+/* LOGIN */
+function login(){
+
+  let ok=users.find(x=>x.u==user.value && x.p==pass.value);
+
+  if(!ok) return alert("Wrong login");
+
+  role=ok.role;
+
+  loginBox.classList.add("hide");
+  app.classList.remove("hide");
+
+  roleText.innerHTML="Role: "+role;
+
+  if(role=="admin"){
+    adminPanel.classList.remove("hide");
+  }
+
+  render();
+}
+
+/* ADD PRODUCT */
+function addProduct(){
+
+  if(role!="admin") return alert("Only admin");
+
+  products.push({
+    name:pname.value,
+    price:Number(pprice.value),
+    stock:Number(pstock.value)
+  });
+
+  save();
+  render();
+}
+
+/* SELL */
+function sell(){
+
+  let p=products.find(x=>x.name.toLowerCase()===sellName.value.toLowerCase());
+  let qty=Number(sellQty.value);
+
+  if(!p) return alert("Not found");
+  if(p.stock<qty) return alert("No stock");
+
+  p.stock-=qty;
+
+  let total=p.price*qty;
+
+  invoiceItems.push({
+    name:p.name,
+    qty,
+    total
+  });
+
+  renderInvoice();
+  render();
+}
+
+/* RENDER */
+function render(){
+
+  plist.innerHTML="";
+
+  products.forEach(p=>{
+    plist.innerHTML+=`
+      <div class="card">
+        🛒 ${p.name}<br>
+        💰 ${p.price}<br>
+        📦 ${p.stock}
+      </div>
+    `;
+  });
+}
+
+/* INVOICE */
+function renderInvoice(){
+
+  let total = invoiceItems.reduce((a,b)=>a+b.total,0);
+
+  let html="🧾 INVOICE<br>----------------<br>";
+
+  invoiceItems.forEach(i=>{
+    html+=`${i.name} x ${i.qty} = ${i.total}$<br>`;
+  });
+
+  html+=`----------------<br><b>TOTAL: ${total}$</b>`;
+
+  invoiceBox.innerHTML=html;
+}
+
+/* PDF */
+function downloadPDF(){
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  let y=10;
+
+  doc.text("INVOICE",10,y);
+  y+=10;
+
+  invoiceItems.forEach(i=>{
+    doc.text(`${i.name} x ${i.qty} = ${i.total}$`,10,y);
+    y+=8;
+  });
+
+  let total=invoiceItems.reduce((a,b)=>a+b.total,0);
+
+  doc.text("TOTAL: "+total+"$",10,y);
+
+  doc.save("invoice.pdf");
+}
+
+/* WHATSAPP */
+function sendWhatsApp(){
+
+  let phoneNum = phone.value.replace(/\D/g,"");
+
+  let msg="🧾 Invoice:\n";
+
+  invoiceItems.forEach(i=>{
+    msg+=`${i.name} x ${i.qty} = ${i.total}$\n`;
+  });
+
+  let total=invoiceItems.reduce((a,b)=>a+b.total,0);
+
+  msg+=`\nTOTAL: ${total}$`;
+
+  let url=`https://wa.me/${phoneNum}?text=${encodeURIComponent(msg)}`;
+
+  window.open(url,"_blank");
+
+}
+
+render();
+
+</script>
+
+</body>
+</html>
